@@ -1,0 +1,421 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{lmodern}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{listings}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue!50!black, urlcolor=blue!50!black}
+
+% ---------------------------------------------------------------------
+%  Couleurs et style des listings
+% ---------------------------------------------------------------------
+\definecolor{fondcode}{RGB}{245,245,245}
+\definecolor{bordcode}{RGB}{200,200,200}
+\definecolor{commentaire}{RGB}{100,120,100}
+\definecolor{motcle}{RGB}{0,60,140}
+\definecolor{acompl}{RGB}{190,0,0}
+
+\lstdefinelanguage{dockerfile}{
+  morekeywords={FROM,RUN,CMD,COPY,ADD,WORKDIR,ENV,USER,EXPOSE,HEALTHCHECK,ENTRYPOINT,ARG,AS},
+  sensitive=true, morecomment=[l]{\#}, morestring=[b]"
+}
+\lstdefinelanguage{powershell}{
+  morekeywords={cd,Copy-Item,Get-Content,Add-Content,Get-ChildItem,Expand-Archive,
+    Remove-Item,New-Item,Measure-Command,Invoke-RestMethod,Select-Object,notepad},
+  sensitive=false, morecomment=[l]{\#}, morestring=[b]"
+}
+\lstdefinelanguage{yaml}{
+  morekeywords={services,build,image,ports,volumes,environment,env_file,networks,
+    depends_on,healthcheck,restart,profiles,command,name,condition},
+  sensitive=true, morecomment=[l]{\#}, morestring=[b]"
+}
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{fondcode},
+  frame=single, rulecolor=\color{bordcode},
+  breaklines=true, breakatwhitespace=false,
+  columns=fullflexible, keepspaces=true,
+  showstringspaces=false,
+  commentstyle=\color{commentaire}\itshape,
+  keywordstyle=\color{motcle}\bfseries,
+  inputencoding=utf8, extendedchars=true,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {ç}{{\c c}}1
+           {ù}{{\`u}}1 {û}{{\^u}}1 {ô}{{\^o}}1 {î}{{\^\i}}1 {É}{{\'E}}1
+           {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1 {§}{{\S}}1
+}
+
+% ---------------------------------------------------------------------
+%  Macros « à compléter »
+% ---------------------------------------------------------------------
+\newcommand{\acompleter}[1]{\textcolor{acompl}{\textbf{[À compléter : #1]}}}
+\newcommand{\valeur}{\textcolor{acompl}{\underline{\hspace{2.5cm}}}}
+\newcommand{\cmd}[1]{\texttt{#1}}
+\newcommand{\coche}{$\square$}
+
+% Encadré « but de l'étape »
+\newtcolorbox{but}{colback=blue!4, colframe=blue!50!black, title=But de l'étape, fonttitle=\bfseries}
+% Encadré « réglages »
+\newtcolorbox{reglages}{colback=orange!6, colframe=orange!70!black, title=Réglages nécessaires, fonttitle=\bfseries}
+% Encadré pour coller la sortie brute
+\newtcolorbox{sortie}[1][Sortie brute obtenue]{colback=white, colframe=gray!60, title={#1}, fonttitle=\bfseries, breakable}
+% Encadré question
+\newtcolorbox{question}[1]{colback=green!4, colframe=green!40!black, title={#1}, fonttitle=\bfseries, breakable}
+
+% Tableau commandes / explication
+\newenvironment{commandes}{%
+  \begin{longtable}{>{\ttfamily}p{0.40\textwidth} p{0.54\textwidth}}
+  \toprule \textrm{\textbf{Commande ou élément}} & \textbf{Ce qu'elle fait} \\ \midrule
+  \endhead \bottomrule \endfoot
+}{\end{longtable}}
+
+% Tableau observation / interprétation
+\newenvironment{interpretation}{%
+  \begin{longtable}{p{0.44\textwidth} p{0.50\textwidth}}
+  \toprule \textbf{Ce que l'on observe (votre mesure)} & \textbf{Ce que cela prouve} \\ \midrule
+  \endhead \bottomrule \endfoot
+}{\end{longtable}}
+
+% =====================================================================
+
+\usepackage{tabularx}
+\begin{document}
+\begin{titlepage}
+\centering\vspace*{2.1cm}
+{\large Module « Développement et déploiement d'applications intelligentes »}\par\vspace{1.8cm}
+{\Huge\bfseries Compte rendu}\par\vspace{0.6cm}
+{\LARGE TP6 \quad Docker et Docker Compose}\par\vspace{0.3cm}
+{\LARGE TP7 \quad Assistant de cours avec un RAG local}\par\vspace{1.7cm}
+{\large Karim Hanfaoui}\par\vspace{0.4cm}
+{\large 11 décembre 2026}\par\vspace{1.6cm}
+\begin{tabular}{@{}ll@{}}
+Poste & Windows 11 (build 26300) \\
+Exécution & Python 3.12.10, Docker 29.7.2, Compose v5.5.0 \\
+Modèles & Qwen 2.5 3B (Ollama), Granite 107M multilingue \\
+Dépôt & \texttt{sentiment-app}, dépôt Git local \\
+Versions & Tags \texttt{tp6} et \texttt{tp7} \\
+\end{tabular}
+\vfill\end{titlepage}
+\tableofcontents\newpage
+
+\section{TP6 : conteneuriser l'API et la déployer avec Docker Compose}
+
+\subsection{T1 et T2 - Reprise du projet et modèle configurable}
+
+L'archive contient une API FastAPI, une interface Streamlit et un pipeline TF-IDF suivi d'une régression logistique. Le modèle fourni est conservé. La variable MODEL\_PATH détermine le chemin du modèle et la journalisation indique le chemin chargé au démarrage.
+
+\noindent\begin{tabularx}{\linewidth}{@{}p{0.39\linewidth}X@{}}
+\toprule
+\textbf{Mesure} & \textbf{Résultat} \\
+\midrule
+Prérequis du kit & P1 à P4 validés avec Python 3.12.10 et Docker Desktop \\
+API d'origine & 5 passed, 4 warnings in 9.73s \\
+HTTP avant conteneurisation & GET /health chargé, Streamlit ok, prédiction positif (0.6295) \\
+Conformité après application du kit & 19 failed, 1 passed in 0.69s \\
+API et conformité après modifications & 25 passed, 4 warnings in 5.91s \\
+\bottomrule
+\end{tabularx}
+
+Le seul test de conformité déjà vert après l'application du kit concernait l'exclusion de .env dans Git.
+
+\subsection{T3 à T5 - Contexte Docker et invalidation du cache}
+
+\noindent\begin{tabularx}{\linewidth}{@{}p{0.39\linewidth}X@{}}
+\toprule
+\textbf{Mesure} & \textbf{Résultat} \\
+\midrule
+Contexte naïf, avec .env fictif & 599.71kB 0.2s \\
+Contexte v1 avec .dockerignore & 33.66kB 0.0s \\
+Image v1 & 712MB sur disque, 201.2 Mo de contenu \\
+Couche v1 d'installation pip & 377MB \\
+Reconstruction v1 en cache & 1.79 s \\
+Reconstruction v1 après modification de l'API & 39.92 s \\
+Construction v2 à froid & 36.75 s \\
+Reconstruction v2 après modification de l'API & 2.52 s \\
+Reconstruction v2 après modification des dépendances & 34.99 s \\
+Image v2 & 562MB sur disque, 130.1 Mo de contenu \\
+\bottomrule
+\end{tabularx}
+
+Le test du contexte naïf utilise une copie du projet et une configuration fictive. Le fichier .dockerignore exclut les environnements virtuels, la configuration locale, les modèles et les fichiers de travail. En v1, COPY . . précède pip install. En v2, la copie des exigences et l'installation précèdent la copie d'api/. Les tailles sur disque viennent de docker image ls et les tailles de contenu de docker image inspect.
+
+\begin{sortie}[Contenu du contexte naïf visible dans l'image]
+\ttfamily\small
+\raggedright
+.  ..  .env  .venv  api  data  etapes  models  requirements.txt  tests  ui\par
+\end{sortie}
+
+\begin{sortie}[Étapes en cache après modification du code en v2]
+\ttfamily\small
+\raggedright
+\#6 CACHED\par
+\#7 CACHED\par
+\#8 CACHED\par
+\#9 CACHED\par
+\end{sortie}
+
+\subsection{T6 et T7 - Exécution et construction à deux étapes}
+
+\noindent\begin{tabularx}{\linewidth}{@{}p{0.39\linewidth}X@{}}
+\toprule
+\textbf{Mesure} & \textbf{Résultat} \\
+\midrule
+Image v3 & 579MB sur disque, 134.0 Mo de contenu \\
+Utilisateur du conteneur v2 & uid=10001(appuser) gid=10001(appuser) groups=10001(appuser) \\
+État du contrôle de santé v2 & healthy \\
+GET /health dans v2 & [200, '\{"status":"ok","model\_loaded":true\}'] \\
+POST /predict dans v2 & [200, '\{"label":"positif","confidence":0.6211\}'] \\
+Modèle absent & ERROR:    Application startup failed. Exiting. \\
+Écoute limitée à la boucle locale & HTTP interne 200, côté hôte RemoteDisconnected \\
+\bottomrule
+\end{tabularx}
+
+L'étape builder installe les dépendances dans /opt/venv. L'étape runtime copie cet environnement, ajoute l'API, puis démarre Uvicorn avec l'utilisateur appuser. Le modèle reste monté en lecture seule.
+
+\subsection{T8 à T12 - Services Compose, configuration et recette}
+
+Les services api et ui partagent le réseau backend. L'interface utilise le nom DNS api et attend le démarrage sain du service. Le profil tracking active MLflow et monte le volume nommé mlflow-data.
+
+\noindent\begin{tabularx}{\linewidth}{@{}p{0.39\linewidth}X@{}}
+\toprule
+\textbf{Mesure} & \textbf{Résultat} \\
+\midrule
+API et interface & sentiment-tp6-validation-api-1 (healthy), sentiment-tp6-validation-ui-1 (healthy) \\
+Modèle absent et dépendance UI & api : exited, ui : created. FileNotFoundError sur le modèle absent. \\
+Niveau de journalisation modifié, puis rétabli & Conteneur recréé, niveau warning, accès GET /health journalisé : False, puis info après rétablissement. \\
+Profil tracking et persistance & Absent par défaut, HTTP 200 avec tracking, volume présent après down : True. \\
+Test de réception & Résultat : 9/9 vérifications réussies \\
+Interface, clic sur Analyser & positif (confiance 62\%), négatif (confiance 61\%) \\
+\bottomrule
+\end{tabularx}
+
+\begin{sortie}[Test de réception de la pile Compose]
+\ttfamily\small
+\raggedright
+[OK    ] docker compose up --wait (services healthy)\par
+[OK    ] GET /health répond 200 (code 200)\par
+[OK    ] le modèle est chargé (\{"status":"ok","model\_loaded":true\})\par
+[OK    ] POST /predict avis positif (\{"label":"positif","confidence":0.6211\})\par
+[OK    ] POST /predict avis négatif (\{"label":"négatif","confidence":0.6076\})\par
+[OK    ] POST /predict texte vide refusé (422) (code 422)\par
+[OK    ] Streamlit répond (/\_stcore/health) (code 200)\par
+[OK    ] l'API ne tourne pas en root (uid 10001)\par
+[OK    ] aucun .env dans l'image\par
+Résultat : 9/9 vérifications réussies\par
+\end{sortie}
+
+\subsection{T13 et T14 - Version et livraison}
+
+Le tag tp6 désigne la version Docker (e0456da). Ce compte rendu documente les essais des deux TP. La configuration et l'index sont ignorés par Git. Les versions sont conservées dans le dépôt local.
+
+\subsection{Questions de compréhension du TP6}
+
+\begin{question}{Q1. Cache}
+En v1, modifier un commentaire dans \cmd{api/main.py} relance l'installation des dépendances ; en v2, non. Expliquez le mécanisme précis, puis dites ce qui se passe si vous modifiez \cmd{requirements.txt} en v2.\\[0.3em]
+La copie de tout l'arbre perturbe le cache de la couche qui installe les dépendances en v1 (nouvelle construction 39.92 s). En v2, modifier api/main.py mène à 2.52 s, tandis que modifier requirements.txt invalide la couche pip (34.99 s).
+\end{question}
+\begin{question}{Q2. Réseau}
+(a) Pourquoi l'API doit-elle écouter sur \cmd{0.0.0.0} dans le conteneur alors qu'on la lance avec \cmd{127.0.0.1} sur le poste ? (b) Dans le service \cmd{ui}, pourquoi \cmd{API\_URL} vaut-il \cmd{http://api:8000} et non \cmd{http://localhost:8000} ?\\[0.3em]
+La publication Docker cible l'interface réseau du conteneur, donc Uvicorn doit écouter sur 0.0.0.0. Sur le poste, 127.0.0.1 limite l'écoute à la machine. Sur le réseau Compose, api désigne le service API. Dans ui, sa propre boucle locale désigne le processus Streamlit.
+\end{question}
+\begin{question}{Q3. Multi-étapes}
+Votre image v3 est-elle plus petite que la v2 ? Justifiez avec vos chiffres. Qu'est-ce qui occupe l'essentiel de l'image ? Dans quel cas précis une construction en deux étapes réduit-elle fortement la taille ?\\[0.3em]
+Les tailles mesurées sont 562MB sur disque, 130.1 Mo de contenu pour v2 et 579MB sur disque, 134.0 Mo de contenu pour v3. Le runtime embarque les bibliothèques nécessaires à l'inférence, dont NumPy, SciPy et scikit-learn. La séparation devient particulièrement utile lorsqu'un compilateur, des en-têtes ou les sources de construction restent dans le builder.
+\end{question}
+\begin{question}{Q4. Modèle}
+Le modèle est monté en volume au lieu d'être copié dans l'image. Deux avantages, deux inconvénients. Dans quelle situation de production préféreriez-vous l'embarquer dans l'image ?\\[0.3em]
+Le modèle peut être remplacé sans reconstruire l'image et sa lecture peut être isolée en lecture seule. Le déploiement doit fournir le fichier à l'emplacement attendu et assurer sa traçabilité indépendamment de l'image. Une image autonome convient quand chaque modèle doit être livré et identifié avec une version immuable de l'API.
+\end{question}
+\begin{question}{Q5. Hygiène et secrets}
+Deux risques concrets du build v1 sans \cmd{.dockerignore} (appuyez-vous sur T3). Si l'API devait appeler un service externe avec une clé secrète, comment la fourniriez-vous sans l'écrire dans l'image ni dans Git ?\\[0.3em]
+Le contexte naïf transporte des fichiers locaux potentiellement sensibles et accroît la taille du transfert et des couches. Une clé de production peut être injectée à l'exécution depuis un gestionnaire de secrets, par montage ou variable d'environnement.
+\end{question}
+
+\section{TP7 : interroger le cours avec un RAG local}
+
+\subsection{T0 à T3 - Prérequis, sortie JSON et embeddings}
+
+\noindent\begin{tabularx}{\linewidth}{@{}p{0.39\linewidth}X@{}}
+\toprule
+\textbf{Mesure} & \textbf{Résultat} \\
+\midrule
+Vérification des prérequis & Résultat : 7/7 vérifications réussies, 0 attention, 0 échec(s) \\
+Adresse et modèle de langage & http://localhost:11434/v1, qwen2.5:3b, température 0 \\
+Embeddings & ibm-granite/granite-embedding-107m-multilingual \\
+Index persistant & data/chroma, collection cours, espace cosinus \\
+Exécution hors-ligne des embeddings & HF\_HUB\_OFFLINE=1 \\
+\bottomrule
+\end{tabularx}
+
+\begin{sortie}[Vérification native du TP7]
+\ttfamily\small
+\raggedright
+[OK       ] P1  Python 3.12.10 (3.11 ou plus requis)\par
+[OK       ] P2  openai 3.66.0 | python-dotenv 1.2.4 | pydantic 2.14.4 | sentence-transformers 6.3.0 | chromadb 1.5.9 | torch 2.15.0+cpu\par
+[OK       ] P3  serveur joignable sur http://localhost:11434/v1 (1 modèle(s))\par
+[OK       ] P4  modèle qwen2.5:3b présent\par
+[OK       ] P5  génération JSON valide en 2.5 s (le premier appel charge le modèle)\par
+[OK       ] P6  embeddings granite-embedding-107m-multilingual : dimension 384, 5.7 s, proche 0.69 > loin 0.49\par
+[OK       ] P7  116 Go libres sur le disque du dépôt\par
+Résultat : 7/7 vérifications réussies, 0 attention, 0 échec(s)\par
+\end{sortie}
+
+\begin{sortie}[Appels Ollama et compteurs de jetons]
+\ttfamily\small
+\raggedright
+cible : http://localhost:11434/v1  modèle : qwen2.5:3b  local : True\par
+latence 6.1 s, tokens \{'prompt\_tokens': 31, 'completion\_tokens': 25\}\par
+latence 0.5 s, tokens \{'prompt\_tokens': 30, 'completion\_tokens': 46\}\par
+\end{sortie}
+
+\begin{sortie}[Validation de la réponse structurée]
+\ttfamily\small
+\raggedright
+--- essai 1 (3.8 s) ---\par
+"reponse": "Un conteneur Docker est une image de machine virtuelle qui contient tous les éléments nécessaires pour exécuter un logiciel.",\par
+"citations": [\par
+"section": "Introduction à Docker",\par
+"confiance": 1.5,\par
+--- essai 2 (1.2 s) ---\par
+"reponse": "Un conteneur Docker est une image de machine virtuelle qui contient tous les éléments nécessaires pour exécuter un logiciel.",\par
+"citations": [\par
+"section": "Introduction à Docker",\par
+"confiance": 1.0,\par
+objet validé après 2 essai(s) : confiance = 1.0, 1 citation(s), hors\_corpus = False\par
+\end{sortie}
+
+\begin{sortie}[Similarités mesurées]
+\ttfamily\small
+\raggedright
+5 phrases, vecteurs de dimension 384, norme de la première : 1.00\par
+[[1.   0.61 0.54 0.51 0.41]\par
+[0.61 1.   0.51 0.46 0.53]\par
+[0.54 0.51 1.   0.73 0.5 ]\par
+[0.51 0.46 0.73 1.   0.49]\par
+[0.41 0.53 0.5  0.49 1.  ]]\par
+\end{sortie}
+
+Les jetons de prompt couvrent la consigne et la question. Les jetons de complétion couvrent le texte généré. Le premier appel peut inclure le chargement des poids. Le produit scalaire entre vecteurs normalisés mesure la similarité cosinus. La limite du modèle s'applique en jetons, même si le découpage est exprimé en mots.
+
+\subsection{T4 et T5 - Indexation et recherche}
+
+\noindent\begin{tabularx}{\linewidth}{@{}p{0.39\linewidth}X@{}}
+\toprule
+\textbf{Mesure} & \textbf{Résultat} \\
+\midrule
+Découpage de 150 mots & 139 morceaux, dont 12 tronqués \\
+Total après seconde ingestion & 139 \\
+Expérience de 400 mots, index séparé & 75 morceaux, dont 27 tronqués \\
+Premier passage, question Ollama & TP7\_prerequis.md, 3. Télécharger le modèle de langage (score 0.796) \\
+Premier passage après filtrage par TP7 & TP7\_prerequis.md, 3. Télécharger le modèle de langage (score 0.796) \\
+Meilleur score, question sur l'Australie & 0.714 \\
+\bottomrule
+\end{tabularx}
+
+L'index par défaut contient le support du chapitre 4 et les prérequis du TP7. La réingestion calcule et remplace les embeddings avant de retirer les anciens morceaux devenus inutiles. Une erreur d'encodage laisse les passages d'origine disponibles. Le filtre restreint la recherche aux documents portant la métadonnée TP indiquée.
+
+\subsection{T6 - API unifiée et réponses citées}
+
+Le routeur /v1/rag est branché sur la même application locale que /health et /predict. Le pipeline est créé une fois au démarrage. Docker Compose conserve le déploiement léger du TP6 et le profil RAG natif utilise l'Ollama installé sur le poste.
+
+\noindent\begin{tabularx}{\linewidth}{@{}p{0.39\linewidth}X@{}}
+\toprule
+\textbf{Mesure} & \textbf{Résultat} \\
+\midrule
+GET /v1/rag/stats & HTTP 200, 139 morceaux, Ollama local : qwen2.5:3b \\
+Validation d'une question trop courte & 422 \\
+Question du cours & Quelle est la taille maximale d'un chunk dans le cours ? \\
+Réponse & La taille maximale d'un chunk est de 150 mots dans ce cours. \\
+Citation vérifiée & Chapitre4\_support.md, 4.7 Tableau : les paramètres du pipeline et leurs effets : Taille des chunks (`MOTS\_MAX`) | 150 mots \\
+Latence de génération & 3.61 s \\
+Requête hors corpus & hors\_corpus=True, llm\_appele=True, citations\_rejetees=0 \\
+API de sentiment et interface & GET /health HTTP 200, POST /predict positif (0.6211), Streamlit HTTP 200 \\
+\bottomrule
+\end{tabularx}
+
+\subsection{T7 - Évaluation et réglage}
+
+\noindent\begin{tabularx}{\linewidth}{@{}p{0.39\linewidth}X@{}}
+\toprule
+\textbf{Mesure} & \textbf{Résultat} \\
+\midrule
+Questions du kit & 15 questions, dont 10 dans le corpus et 5 hors corpus \\
+Rappel à 4 & 1.0 \\
+Score minimal dans le corpus & 0.59 \\
+Score maximal hors corpus & 0.74 \\
+Seuil initial / retenu & 0.60 / 0.55 \\
+Exactitude des citations (cible 0.8) & 0.7 \\
+Fidélité par mots-clés (cible 0.7) & 0.7 \\
+Abstention hors corpus (cible 0.8) & 1.0 \\
+Appels Ollama / citations rejetées & 15 / 6 \\
+Rappel avec deux questions supplémentaires & 1.0 \\
+\bottomrule
+\end{tabularx}
+
+Questions hors corpus auxquelles le système a répondu. Aucune sur les cinq.
+
+L'extension du jeu porte sur la règle de citation lors d'une abstention et sur le point culminant des Andes. Le rappel est calculé sur les questions du corpus, sur la base du fichier et de la section attendus. Après avoir précisé la consigne de citation, contrôlé les extraits en entier et ajouté une relance, leur exactitude passe de 0,40 avec le kit à 0,70. La cible de 0,80 reste à atteindre. Une abstention ne reproduit pas le texte de la réponse rejetée.
+
+\subsection{T8 - Nettoyage et tests de régression}
+
+\noindent\begin{tabularx}{\linewidth}{@{}p{0.39\linewidth}X@{}}
+\toprule
+\textbf{Mesure} & \textbf{Résultat} \\
+\midrule
+Commentaires HTML dans le fichier de contrôle & 1 avant nettoyage, 0 après \\
+Total de l'index de travail & 139 \\
+Tests RAG & 16 passed in 49.52s \\
+Suite complète & 41 passed in 60.28s (0:01:00) \\
+\bottomrule
+\end{tabularx}
+
+Le test de nettoyage porte sur les documents et les tests de régression couvrent les citations, l'abstention et l'absence de sortie réseau dans le scénario simulé. La génération sur corpus altéré n'a pas été mesurée. Le corpus de travail contient les deux fichiers pédagogiques.
+
+\subsection{Questions de compréhension du TP7}
+
+\begin{question}{Q1. Local ou hébergé}
+Le T1 affiche \cmd{local : True}. Que change le remplacement d'Ollama par une API hébergée (\cmd{local : False}) pour les données envoyées, et quel test du kit le détecterait ?\\[0.3em]
+Une API hébergée reçoit la question, le prompt système et les passages retrouvés. Docker Compose et l'index local ne changent pas cette destination. Le test de non-sortie réseau vérifie le scénario local simulé.
+\end{question}
+\begin{question}{Q2. Validation et essais}
+Que contient le message renvoyé au modèle après un échec de validation (T2) ? Pourquoi limiter le nombre d'essais ? Que contrôle Pydantic, et que ne contrôle-t-il pas (relisez la citation de votre essai 1) ?\\[0.3em]
+La relance contient le retour d'erreur de validation et demande une réponse conforme au schéma. Limiter les essais borne le coût et le temps de réponse. Pydantic contrôle le JSON, les types, l'intervalle de confiance et la cohérence des citations avec l'indicateur d'abstention. Leur provenance est vérifiée par le pipeline.
+\end{question}
+\begin{question}{Q3. Le seuil}
+Avec vos valeurs de \cmd{score\_top\_min\_in} et \cmd{score\_top\_max\_out}, un seuil peut-il séparer les questions du cours des questions hors sujet ? Comment avez-vous réglé \cmd{RAG\_SEUIL}, et quelles barrières prennent le relais ?\\[0.3em]
+Le plus petit score légitime vaut 0.59 et le plus grand hors corpus 0.74. Le seuil retenu (0.55) est placé sous le minimum légitime. Ces deux plages se recouvrent. La consigne d'abstention et la vérification des citations complètent le score de similarité.
+\end{question}
+\begin{question}{Q4. Injections}
+Quelle injection le nettoyage des commentaires HTML neutralise-t-il, et pourquoi ne couvre-t-il pas les deux autres ? Quelles mesures, dans le code et hors du code, restent pour celles-ci ?\\[0.3em]
+Le nettoyage retire les instructions présentes dans des commentaires HTML. Le texte visible reste indexé. La consigne de traiter les documents comme des données, la vérification des citations, l'absence d'outils donnés au modèle et la maîtrise des sources d'ingestion complètent le nettoyage.
+\end{question}
+\begin{question}{Q5. Données qui ne quittent pas la machine}
+Citez trois données qui ne doivent pas quitter la machine dans ce TP, et pour chacune ce qui le garantit (variable, réglage ou test).\\[0.3em]
+La question et les passages restent sur le poste grâce à l'adresse locale d'Ollama. Le texte envoyé au modèle d'embedding est encodé localement, et HF\_HUB\_OFFLINE charge les poids du cache. La configuration locale et les secrets sont exclus de Git et du contexte des modèles.
+\end{question}
+
+\section{Difficultés rencontrées et livraison}
+
+\noindent\begin{tabularx}{\linewidth}{@{}p{0.39\linewidth}X@{}}
+\toprule
+\textbf{Mesure} & \textbf{Résultat} \\
+\midrule
+Compatibilité du modèle de sentiment & Python 3.11 refuse scikit-learn 1.10.0. Python 3.12 est utilisé. Les premiers contrôles avec les bibliothèques disponibles ont signalé un écart entre scikit-learn 1.9.1 et le modèle 1.10.0. Les exigences du projet conservent la version d'origine. \\
+Indexation pendant une requête & La suppression préalable des passages rendait momentanément incomplète la recherche. Le pipeline écrit les nouveaux passages avant d'effacer les identifiants devenus obsolètes. \\
+Services et téléchargements & Le moteur Docker Desktop a été démarré avant les vérifications. Le modèle Granite a été placé dans le cache Hugging Face avant le passage en mode hors-ligne. \\
+Environnement vérifié & fastapi 0.167.0, scikit-learn 1.10.0, streamlit 1.68.0, openai 3.66.0, python-dotenv 1.2.4, torch 2.15.0+cpu, chromadb 1.5.9, sentence-transformers 6.3.0 \\
+Répartition & Installation, intégration et validation effectuées avec l'assistance de Codex. Renseignements de binôme et date de remise institutionnelle non communiqués. \\
+\bottomrule
+\end{tabularx}
+
+\end{document}

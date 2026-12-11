@@ -3,6 +3,10 @@
 Application fil rouge du cours *Développement et déploiement d'applications intelligentes*.
 Ce dépôt grandit chaque semaine ; la semaine 1 met en place le cadrage et l'environnement.
 
+## TP6 et TP7 avec Docker Compose et Ollama
+
+La version de ce travail pratique se trouve dans [sentiment-app/](sentiment-app/README.md). Lancer les commandes de cette version depuis ce sous-dossier. L’application à la racine correspond au paquet de la version v0.6.0.
+
 ## Installation (3 commandes)
 
 ```bash
