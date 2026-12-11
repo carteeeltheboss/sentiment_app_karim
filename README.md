@@ -46,8 +46,8 @@ sentiment-app/
 
 | Rôle | Nom | Identifiant GitHub | Travail de la semaine 1 |
 | --- | --- | --- | --- |
-| Membre A | [Nom 1] | [@login] | |
-| Membre B | [Nom 2] | [@login] | |
+| Membre A | HANFAOUI KARIM | [@carteeeltheboss](https://github.com/carteeeltheboss) | TP6 et TP7 |
+| Membre B | KAFIF IMANE | Non renseigné | TP6 et TP7 |
 
 - Membre B : KAFIF Imane (commit simulé avec l'accord de l'enseignant)
 
